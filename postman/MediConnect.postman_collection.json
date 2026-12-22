@@ -1,0 +1,208 @@
+{
+  "info": {
+    "name": "MediConnect API",
+    "description": "Postman collection for testing MediConnect FastAPI endpoints (Auth, Records, OCR, AI Summarization, RAG, QR Sharing, Audit Logs).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:8000/api/v1" },
+    { "key": "access_token", "value": "" },
+    { "key": "record_id", "value": "" },
+    { "key": "share_token", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "System",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "url": "http://localhost:8000/health"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Register Patient",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"newpatient@example.com\",\n  \"full_name\": \"Rohan Verma\",\n  \"password\": \"SecurePass@123\",\n  \"role\": \"patient\",\n  \"blood_group\": \"B+\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login (Demo Patient)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const data = pm.response.json();",
+                  "if (data.access_token) { pm.collectionVariables.set('access_token', data.access_token); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"patient@mediconnect.demo\",\n  \"password\": \"Patient@123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Get Current User (/me)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": "{{base_url}}/auth/me"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Medical Records",
+      "item": [
+        {
+          "name": "Dashboard Stats",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": "{{base_url}}/records/dashboard"
+          }
+        },
+        {
+          "name": "List Records",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": "{{base_url}}/records"
+          }
+        },
+        {
+          "name": "Upload Record (Multipart)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": "{{base_url}}/records/upload",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "title", "value": "Lipid Profile Report", "type": "text" },
+                { "key": "category", "value": "lab_report", "type": "text" },
+                { "key": "provider_name", "value": "Max Healthcare", "type": "text" },
+                { "key": "auto_process", "value": "true", "type": "text" },
+                { "key": "file", "type": "file", "src": "" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Summarize Record",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{base_url}}/records/{{record_id}}/summarize",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"provider\": \"groq\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "RAG Assistant",
+      "item": [
+        {
+          "name": "Reindex FAISS Vector Store",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": "{{base_url}}/rag/index"
+          }
+        },
+        {
+          "name": "Query Records",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{base_url}}/rag/query",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"What medications am I currently prescribed and were any lab values abnormal?\",\n  \"top_k\": 4\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "QR Code Sharing",
+      "item": [
+        {
+          "name": "Create Share Token + QR",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const data = pm.response.json();",
+                  "if (data.token) { pm.collectionVariables.set('share_token', data.token); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{base_url}}/share",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"record_id\": \"{{record_id}}\",\n  \"label\": \"Cardiology Consultation\",\n  \"expires_in_hours\": 24,\n  \"max_views\": 5,\n  \"include_ai_summary\": true,\n  \"include_extracted_text\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "Public View Shared Record",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/share/public/{{share_token}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Audit & RBAC",
+      "item": [
+        {
+          "name": "Get Audit Logs",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": "{{base_url}}/admin/audit-logs"
+          }
+        }
+      ]
+    }
+  ]
+}
